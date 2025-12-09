@@ -1,65 +1,182 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useMemo, useEffect, Suspense } from 'react';
+import { IconGrid } from '@/components/icon-grid';
+import { Search } from '@/components/search';
+import { ICON_LIBRARIES, IconCategory, getLibraryByType } from '@/constant/icon-info';
+import { useAppContext } from '@/context/app-context';
+import { useSearchParams } from 'next/navigation';
+import { Slider } from '@/components/ui/slider';
+import { Input } from '@/components/ui/input';
+import { SidebarTrigger } from '@/components/ui/sidebar';
+import { IconDetailSheet } from '@/components/icon-detail-sheet';
+import { Button } from '@/components/ui/button';
+import { RotateCcw } from 'lucide-react';
+
+function HomeContent() {
+  const { iconSize, setIconSize, iconColor, setIconColor } = useAppContext();
+  const searchParams = useSearchParams();
+  const activeLibrary = searchParams.get('lib') || 'all';
+  const activeCategory = searchParams.get('cat');
+  
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const displayedCategories = useMemo(() => {
+    let result: IconCategory[] = [];
+
+    if (activeCategory) {
+      if (activeLibrary === 'all') {
+        const foundCategories = ICON_LIBRARIES.flatMap(lib => lib.categories)
+          .filter(c => c.name === activeCategory);
+        
+        if (foundCategories.length > 0) {
+          result = [{
+            name: activeCategory,
+            description: foundCategories[0].description,
+            icons: foundCategories.flatMap(c => c.icons)
+          }];
+        }
+      } else {
+        const lib = getLibraryByType(activeLibrary);
+        const found = lib?.categories.find(c => c.name === activeCategory);
+        if (found) result = [found];
+      }
+    }
+    else {
+      if (activeLibrary === 'all') {
+        result = ICON_LIBRARIES.map(lib => ({
+          name: `${lib.name} Icons`,
+          description: lib.description,
+          icons: lib.categories.flatMap(c => c.icons)
+        }));
+      } else {
+        const lib = getLibraryByType(activeLibrary);
+        if (lib) {
+          result = lib.categories;
+        }
+      }
+    }
+
+    if (searchQuery.trim()) {
+      const lowerQuery = searchQuery.toLowerCase();
+      
+      result = result.map(category => ({
+        ...category,
+        icons: category.icons.filter(icon => 
+          icon.name.toLowerCase().includes(lowerQuery)
+        )
+      })).filter(category => category.icons.length > 0);
+    }
+
+    return result;
+  }, [activeLibrary, activeCategory, searchQuery]);
+
+  const handleResetSettings = () => {
+    setIconSize(32);
+    setIconColor('currentColor');
+  };
+
+  return (
+    <div className="flex flex-col h-full animate-in fade-in duration-500">
+      <header className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b px-6 py-4 flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-4">
+           <div className="flex items-center gap-2">
+             <SidebarTrigger />
+             <h1 className="text-2xl font-bold tracking-tight capitalize hidden md:block w-48 shrink-0">
+               {activeCategory ? activeCategory : (activeLibrary === 'all' ? 'All Icons' : `${activeLibrary} Icons`)}
+             </h1>
+           </div>
+           <div className="flex-1 max-w-2xl">
+             <Search value={searchQuery} onChange={setSearchQuery} />
+           </div>
+           
+           <div className="hidden md:flex items-center gap-6 w-auto shrink-0">
+              <div className="flex items-center gap-3 w-40">
+                <span className="text-sm font-medium whitespace-nowrap text-muted-foreground">Size: {iconSize}px</span>
+                <Slider 
+                  value={[iconSize]} 
+                  onValueChange={(val) => setIconSize(val[0])} 
+                  min={16} 
+                  max={96} 
+                  step={4}
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                 <span className="text-sm font-medium text-muted-foreground">Color</span>
+                 <div className="relative">
+                    <Input 
+                      type="color" 
+                      value={iconColor} 
+                      onChange={(e) => setIconColor(e.target.value)} 
+                      className="w-10 h-10 p-1 rounded-md cursor-pointer"
+                    />
+                 </div>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="h-9 w-9"
+                onClick={handleResetSettings}
+                title="Reset settings"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </Button>
+           </div>
+        </div>
+        
+        <div className="flex md:hidden items-center justify-between gap-4 pt-2 border-t mt-2">
+             <div className="flex items-center gap-2 flex-1">
+                <span className="text-xs text-muted-foreground w-12">Size</span>
+                <Slider 
+                  value={[iconSize]} 
+                  onValueChange={(val) => setIconSize(val[0])} 
+                  min={16} 
+                  max={64} 
+                  step={4}
+                />
+             </div>
+             <Input 
+                type="color" 
+                value={iconColor} 
+                onChange={(e) => setIconColor(e.target.value)} 
+                className="w-8 h-8 p-0 border-0"
+             />
+             <Button 
+                variant="ghost" 
+                size="icon" 
+                className="h-8 w-8"
+                onClick={handleResetSettings}
+                title="Reset settings"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </Button>
+        </div>
+        
+        <div className="flex justify-between items-center text-sm text-muted-foreground">
+           <p>
+             {displayedCategories.reduce((acc, cat) => acc + cat.icons.length, 0)} icons found
+           </p>
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-hidden p-6 bg-background">
+        <div className="h-full">
+           <IconGrid categories={displayedCategories} />
+        </div>
+      </main>
+      <IconDetailSheet />
+    </div>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <Suspense fallback={
+      <div className="flex items-center justify-center h-full">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    }>
+      <HomeContent />
+    </Suspense>
   );
 }
